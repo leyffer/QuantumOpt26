@@ -1,0 +1,198 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+
+\title{Quantum Implementations of Optimization Algorithms:\\ A Short, Venue-Focused Reading List}
+\author{Prepared via deep-research (fan-out search, adversarial verification)}
+\date{August 1, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This reading list collects the strongest recent work on \emph{quantum implementations of
+optimization algorithms}, with priority given to papers published in \emph{SIAM Journal on
+Optimization}, \emph{Mathematical Programming}, and INFORMS journals. The central finding is
+that these target venues contain only a minority of the field's landmark work: most foundational
+results appear in \emph{Quantum}, \emph{ACM Transactions on Quantum Computing}, and \emph{SIAM
+Journal on Computing}. Accordingly the list is organized into exact-venue matches and essential
+off-venue papers. The dominant technical theme is the family of Quantum Interior Point Methods
+(QIPMs) built on quantum linear system algorithms, augmented with iterative refinement to
+overcome the limited precision of quantum solvers, alongside variational/QAOA approaches for
+combinatorial optimization. All claims below were drawn from primary sources and
+adversarially verified (25 claims checked, all confirmed by majority vote).
+\end{abstract}
+
+\section{How to Use This List}
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Strict venue constraint (3--4 items):} \cite{mohammadisiahroudi2024ir},
+        \cite{ifipm2024siam}, \cite{informs2025special}, anchored by the SIAM monograph
+        \cite{nannicini2025book}. This is essentially the entirety of high-quality work in
+        exactly the requested journals.
+  \item \textbf{Recommended balanced list ($\sim$8 items):} the exact-venue set above plus the
+        foundational QIPM papers \cite{kerenidis2020qipm,augustino2023sdp} and the QAOA line
+        \cite{egger2021warmstart}.
+  \item \textbf{Dominant theme:} Quantum Interior Point Methods over quantum linear system
+        algorithms, with iterative refinement to defeat quantum solvers' precision limits --- the
+        through-line connecting \cite{mohammadisiahroudi2024ir,ifipm2024siam,kerenidis2020qipm,%
+        augustino2023sdp,siamcomp2026lp}.
+\end{itemize}
+
+\section{Tier 1 --- Exact Venue Matches}
+
+\paragraph{Mathematical Programming.}
+Mohammadisiahroudi, Augustino, Sampourmahani \& Terlaky~\cite{mohammadisiahroudi2024ir} give the
+first iterative-refinement (IR) scheme for semidefinite optimization, explicitly motivated by the
+limited precision of quantum solvers. Combining IR with Quantum Interior Point Methods yields
+exponential improvements in worst-case running time (in the dependence on precision $1/\epsilon$
+and condition number) over previous best QIPMs. This is the paper that best matches both the
+stated interest and a target venue.
+
+\paragraph{SIAM Journal on Optimization.}
+The Inexact-Feasible IPM paper~\cite{ifipm2024siam} proposes a novel linear system that generates
+inexact-but-\emph{feasible} Newton steps, enabling inherently-inexact Quantum Linear System
+Algorithms (QLSAs) to be used inside an iterative-refinement scheme while preserving feasibility.
+It achieves $O(\sqrt{n}\,L)$ iterations and is the natural linear-optimization companion to the
+Mathematical Programming paper above.
+
+\paragraph{INFORMS Journal on Computing.}
+The special issue on Quantum Computing and Operations Research~\cite{informs2025special}
+(Vol.~37, No.~1, 2025; guest editors Coffrin, Lobe, Nannicini, Parekh) collects nine
+peer-reviewed articles; individual articles should be cited directly rather than the editorial.
+Directly relevant members include an interior point method over the quantum relative entropy cone
+(Karimi \& Tun\c{c}el), a noise-aware classical optimizer for variational quantum algorithms
+(Larson, Menickelly, Shi), binary quantum control optimization (Fei, Brady, Larson, Leyffer,
+Shen), QAOA instance-space analysis (Katial et al.), and the QHDOPT software package
+(Kushnir et al.).
+
+\section{Tier 1.5 --- SIAM Optimization Series (Monograph)}
+
+Nannicini's \emph{Quantum Algorithms for Optimizers}~\cite{nannicini2025book} (MOS-SIAM Series on
+Optimization, MO37, Dec.\ 2025, xiv+273 pp.) is the first comprehensive, rigorous, book-length
+treatment of quantum optimization. Although a monograph rather than a journal article, it sits in
+the SIAM optimization series and is the ideal single entry point and anchor for the entire list.
+
+\section{Tier 2 --- Essential Off-Venue Papers}
+
+These sit outside the three requested venues but are foundational; include them if the venue
+constraint can be relaxed.
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Kerenidis \& Prakash}~\cite{kerenidis2020qipm} (\emph{ACM Trans.\ Quantum
+        Computing}, 2020) --- the original QIPM for LPs and SDPs, establishing the QLSA-based
+        interior-point template that all later work builds on.
+  \item \textbf{Augustino, Nannicini, Terlaky \& Zuluaga}~\cite{augustino2023sdp}
+        (\emph{Quantum}, 2023) --- two provably-convergent QIPMs for semidefinite optimization;
+        the second uses a nullspace representation to guarantee feasibility with a speedup in the
+        dimension $n$.
+  \item \textbf{Quantum Speedups for LP via IPM}~\cite{siamcomp2026lp} (\emph{SIAM J.\
+        Computing}, 2026) --- $\sqrt{n}\cdot\mathrm{poly}(d,\log n,\log 1/\epsilon)$, sublinear
+        for tall LPs, by quantumly accelerating the Lee--Sidford Newton step. Note: \emph{SIAM
+        J.\ Computing}, not \emph{Optimization}.
+  \item \textbf{Egger, Marecek \& Woerner}~\cite{egger2021warmstart} (\emph{Quantum}, 2021) ---
+        warm-starting QAOA from classical relaxation solutions to inherit classical guarantees;
+        the reference for the variational/QAOA branch.
+  \item \textbf{Tate, Moondra, Gard, Mohler \& Gupta}~\cite{tate2023warmest}
+        (\emph{Quantum}, 2023) --- warm-started QAOA with custom mixers, provably convergent and
+        empirically beating Goemans--Williamson Max-Cut at low circuit depth.
+  \item \textbf{Wagner, N\"u\ss lein \& Liers}~\cite{wagner2023qubo} (arXiv preprint) ---
+        hybrid integer-programming + QAOA: an LP relaxation shrinks QUBO/MaxCut to fit hardware,
+        replacing the branching step with a quantum subroutine. The clearest illustration of
+        classical-IP-meets-quantum integration for an OR audience.
+\end{itemize}
+
+\section{Caveats}
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Venue mismatch is the central caveat.} Only three findings are exact matches
+        (\cite{mohammadisiahroudi2024ir,ifipm2024siam,informs2025special}); the monograph
+        \cite{nannicini2025book} is a SIAM book, and \cite{siamcomp2026lp} is in SIAM J.\
+        Computing, \emph{not} SIAM J.\ Optimization.
+  \item \textbf{No proven exponential speedup.} The field's own consensus (from an INFORMS
+        survey surfaced during research) is that no quantum optimization algorithm currently has
+        a rigorously proven exponential speedup over the best classical algorithms; gains are
+        typically quadratic/polynomial, or exponential only in specific parameters such as
+        precision.
+  \item \textbf{Time sensitivity.} Several items are very recent (2024--2026) and some remain
+        arXiv preprints or newly published, so bibliographic details may still be settling.
+\end{itemize}
+
+\begin{thebibliography}{99}
+
+\bibitem{mohammadisiahroudi2024ir}
+M.~Mohammadisiahroudi, B.~Augustino, P.~Sampourmahani, and T.~Terlaky,
+``Quantum computing inspired iterative refinement for semidefinite optimization,''
+\emph{Mathematical Programming}, 2024.
+\url{https://link.springer.com/article/10.1007/s10107-024-02183-z};
+preprint \url{https://arxiv.org/abs/2312.11253}.
+
+\bibitem{ifipm2024siam}
+``An Inexact Feasible Interior Point Method for Linear Optimization with High Adaptability to
+Quantum Computers,''
+\emph{SIAM Journal on Optimization}, 2024, DOI 10.1137/23M1589414.
+\url{https://epubs.siam.org/doi/10.1137/23M1589414};
+preprint \url{https://arxiv.org/abs/2307.14445}.
+
+\bibitem{informs2025special}
+C.~Coffrin, E.~Lobe, G.~Nannicini, and O.~Parekh (guest eds.),
+``Special Issue on Quantum Computing and Operations Research,''
+\emph{INFORMS Journal on Computing}, vol.~37, no.~1, 2025.
+\url{https://doi.org/10.1287/ijoc.2025.ed.v37.n1}.
+
+\bibitem{nannicini2025book}
+G.~Nannicini,
+\emph{Quantum Algorithms for Optimizers},
+MOS-SIAM Series on Optimization, MO37, SIAM, 2025.
+\url{https://epubs.siam.org/doi/10.1137/1.9781611978766};
+preprint \url{https://arxiv.org/abs/2408.07086}.
+
+\bibitem{kerenidis2020qipm}
+I.~Kerenidis and A.~Prakash,
+``A Quantum Interior Point Method for LPs and SDPs,''
+\emph{ACM Transactions on Quantum Computing}, 2020.
+\url{https://dl.acm.org/doi/10.1145/3406306};
+preprint \url{https://arxiv.org/abs/1808.09266}.
+
+\bibitem{augustino2023sdp}
+B.~Augustino, G.~Nannicini, T.~Terlaky, and L.~F.~Zuluaga,
+``Quantum Interior Point Methods for Semidefinite Optimization,''
+\emph{Quantum}, vol.~7, p.~1110, 2023.
+\url{https://quantum-journal.org/papers/q-2023-09-11-1110/};
+preprint \url{https://arxiv.org/abs/2112.06025}.
+
+\bibitem{siamcomp2026lp}
+``Quantum Speedups for Linear Programming via Interior Point Methods,''
+\emph{SIAM Journal on Computing}, 2026, DOI 10.1137/25M1736098.
+\url{https://dx.doi.org/10.1137/25M1736098};
+preprint \url{https://arxiv.org/abs/2311.03215}.
+
+\bibitem{egger2021warmstart}
+D.~J.~Egger, J.~Marecek, and S.~Woerner,
+``Warm-starting quantum optimization,''
+\emph{Quantum}, vol.~5, p.~479, 2021.
+\url{https://quantum-journal.org/papers/q-2021-06-17-479/};
+preprint \url{https://arxiv.org/abs/2009.10095}.
+
+\bibitem{tate2023warmest}
+R.~Tate, J.~Moondra, B.~Gard, G.~Mohler, and S.~Gupta,
+``Warm-Started QAOA with Custom Mixers Provably Converges and Computationally Beats
+Goemans-Williamson's Max-Cut at Low Circuit Depths,''
+\emph{Quantum}, vol.~7, p.~1121, 2023.
+\url{https://quantum-journal.org/papers/q-2023-09-26-1121/};
+preprint \url{https://arxiv.org/abs/2112.11354}.
+
+\bibitem{wagner2023qubo}
+F.~Wagner, J.~N\"u\ss lein, and F.~Liers,
+``Enhancing Quantum Algorithms for QUBO via Integer Programming,''
+arXiv:2302.05493, 2023.
+\url{https://arxiv.org/abs/2302.05493}.
+
+\end{thebibliography}
+
+\end{document}

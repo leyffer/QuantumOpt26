@@ -1,0 +1,243 @@
+\documentclass[11pt]{article}
+
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+
+\newcommand{\R}{\mathbb{R}}
+
+\title{Quantum Optimization Project}
+\author{Sven Leyffer and David Linnet}
+\date{\today} % Automatically inserts today's date
+
+\begin{document}
+
+%%% Title/authors/abstract
+\maketitle
+\begin{abstract}
+Short project description and logbook for quantum optimization. We propose a
+short (six-week) student project that extends the constraint-handling
+capabilities of {\tt QHDOPT}~\cite{kushnir2025qhdopt}. The main thrust
+(Direction~A) is to explore alternatives to the augmented-Lagrangian method
+(ALM) currently used to fold general constraints into the box-constrained,
+separable objective that Quantum Hamiltonian Descent (QHD) requires. A secondary
+thrust (Direction~B) is to add genuine binary/integer decision variables,
+exploiting the natively binary Ising backend.
+\end{abstract}
+
+\section{Introduction/Background}
+Starting from \cite{kushnir2025qhdopt}, we will explore extensions for quantum
+optimization algorithms. We will work with the software package {\tt QHDOPT}.
+
+\paragraph{Articles citing {\tt QHDOPT}.} The following articles are possible
+extensions:
+\begin{itemize}
+  \item \cite{leng2025quantumhamiltoniandescentnonsmooth} extension to nonsmooth optimizatio;
+  \item \cite{leng2025subexponentialquantumspeedupoptimization} sub-exponential speed-up;
+  \item \cite{11250109} extension to constraint optimization via augmented Lagrangian;
+  \item \cite{wu2026benchmarkingresourceanalysisaugmentedlagrangian} benchmarking augmented Lagrangian quantum descend; and,
+  \item \cite{liu2026encodingchoicesfaulttolerantresource} digital quantum Hamiltonian descend.
+\end{itemize}
+
+\section{The Structural Constraint That Governs Everything}
+\label{sec:structure}
+{\tt QHDOPT}~\cite{kushnir2025qhdopt} solves box-constrained nonlinear programs
+whose objective is a \emph{separable} sum of univariate and bivariate terms,
+\begin{equation}
+  \label{eq:qhdopt-class}
+  \min_{x}\; f(x) \;=\; \underbrace{\sum_{i=1}^{n} g_i(x_i)}_{\text{univariate}}
+  \;+\; \underbrace{\sum_{j=1}^{m} p_j(x_{k_j})\, q_j(x_{\ell_j})}_{\text{bivariate}},
+  \qquad L_i \le x_i \le U_i,
+\end{equation}
+with $k_j \ne \ell_j$. Crucially, {\tt QHDOPT} \emph{cannot} represent trivariate
+(e.g.\ $xyz$) or higher monomials: the objective is discretized (unary, Hamming,
+or one-hot encoding) into an Ising Hamiltonian, and the interaction order of that
+Hamiltonian equals the number of distinct variables appearing in a monomial.
+The benchmarking study~\cite{wu2026benchmarkingresourceanalysisaugmentedlagrangian}
+makes the mechanism explicit: under one-hot encoding a single-variable function
+becomes a diagonal operator, whereas a multivariate term becomes a sum of
+Pauli-$Z$ strings ``with varying locality.'' Staying inside the class
+\eqref{eq:qhdopt-class} therefore keeps the compiled Hamiltonian (at most)
+$2$-local, which is what current hardware and the {\tt SimuQ} compiler target.
+
+\medskip\noindent
+\textbf{The governing question for this project.} Every design choice below is
+really the question: \emph{does it keep the reformulated objective inside the
+univariate$+$bivariate class \eqref{eq:qhdopt-class}?} This is what turns a
+routine ``add a feature'' task into an optimization-meets-quantum research
+question.
+
+\section{Direction A: Alternatives to the Augmented Lagrangian}
+\label{sec:directionA}
+
+The current route to general (nonlinear equality/inequality) constraints is the
+augmented-Lagrangian method: an outer loop updates Lagrange multipliers and a
+quadratic penalty coefficient while QHD solves each box-constrained subproblem
+\cite{11250109,wu2026benchmarkingresourceanalysisaugmentedlagrangian}. We seek to
+understand, and where possible improve on, the constraint-handling wrapper.
+
+\subsection{The structural crux: what squaring a constraint does}
+\label{sec:crux}
+Fold an equality constraint $h(x)=0$ into the objective as a quadratic penalty
+$\rho\, h(x)^2$. Separability in the sense of \eqref{eq:qhdopt-class} survives in
+only two cases, and breaks otherwise:
+\begin{itemize}
+  \item \textbf{Linear constraint} $a^\top x = b$: the square
+        $\rho\,(a^\top x - b)^2$ expands to $x_i^2$ (univariate) and $x_i x_j$
+        (bivariate) terms. \emph{Structure preserved.}
+  \item \textbf{Separable-quadratic constraint}, e.g.\ the sphere
+        $\sum_j x_j^2 = 1$ (Example~2 of~\cite{kushnir2025qhdopt}): the square
+        expands to $x_j^4$ (univariate) and $x_i^2 x_j^2$ (bivariate) terms.
+        \emph{Structure preserved.}
+  \item \textbf{Constraint spanning three or more variables}, e.g.\
+        $x_1 x_2 + x_3 = c$: squaring produces the trivariate term
+        $x_1 x_2 x_3$, which {\tt QHDOPT} cannot represent.
+        \emph{Structure broken.}
+\end{itemize}
+Because the ALM penalty term is itself $\rho\,h(x)^2$, vanilla ALM inherits this
+limitation: without further work it silently restricts the user to linear and
+separable-quadratic constraints. There is a fallback --- higher-order binary
+terms can be \emph{quadratized} to QUBO form (Rosenberg/HOBO reductions
+\cite{mandal2020quadratization}) --- but at the cost of ancilla qubits
+(two auxiliary variables per reduced term in Ising space). So for general
+constraints ``preserving separability'' is really ``\emph{restorable at qubit
+cost},'' not free. Characterizing this boundary precisely, with worked examples,
+is the analytical core of the project.
+
+\subsection{Candidate methods}
+\label{sec:candidates}
+We contrast the incumbent with alternatives, judged primarily by how they behave
+with respect to \eqref{eq:qhdopt-class} and secondarily by their classical
+convergence theory.
+
+\paragraph{Quadratic penalty (baseline to beat).}
+The merit function $\Phi(x,\mu) = f(x) + \tfrac{1}{2\mu}\|c(x)\|^2$ requires
+driving $\mu\to 0$; its Hessian condition number grows as $O(1/\mu)$ and it can
+introduce spurious stationary points~\cite{nocedal2006numerical}. On Ising
+hardware the pathology is worse: very large penalties normalize to
+near-zero Ising coefficients under finite DAC precision, degrading solution
+quality~\cite{djidjev2023penalty}.
+
+\paragraph{Augmented Lagrangian (the incumbent).}
+ALM keeps the penalty coefficient $\rho$ \emph{bounded} while updating the
+multiplier estimate, thereby avoiding the $O(1/\mu)$ ill-conditioning
+\cite{nocedal2006numerical}. This is the current QHD-ALM/AL-QHD baseline
+\cite{11250109,wu2026benchmarkingresourceanalysisaugmentedlagrangian}. The
+follow-up study argues that even ALM's moderate penalties must be handled
+carefully, since heavy penalties ``produce landscapes with very steep and narrow
+feasible regions'' that spatial discretization and approximate Hamiltonian
+simulation ``can be easily
+distorted''~\cite{wu2026benchmarkingresourceanalysisaugmentedlagrangian}. Prior
+work couples ALM/penalty methods with annealers: ALM folds bin-packing
+constraints into a QUBO on D-Wave~\cite{cellini2024qalbp}, and empirically both
+ALM and higher-order formulations beat the standard slack-variable approach,
+with ALM yielding $5$--$44\%$ lower penalty parameters than the pure quadratic
+penalty~\cite{djidjev2023penalty}.
+
+\paragraph{Exact / $L_1$ penalty (primary alternative to study).}
+The exact penalty $\rho\,\|h(x)\|_1$ recovers the constrained optimum via a
+\emph{single} unconstrained minimization with a \emph{finite} penalty parameter,
+unlike the quadratic penalty which only converges as
+$\rho\to\infty$~\cite{dipillo1989exact,nocedal2006numerical}. Two features make
+it attractive here:
+\begin{enumerate}
+  \item \textbf{Lower order growth.} Taking $|\cdot|$ rather than $(\cdot)^2$ does
+        not multiply the polynomial degree of the constraint into the objective
+        the way squaring does, so it can be gentler on the
+        structure~\eqref{eq:qhdopt-class} (this needs careful case analysis; see
+        \S\ref{sec:crux}).
+  \item \textbf{Finite $\rho$.} The finite-parameter property directly attacks the
+        Ising failure mode where large penalties vanish under DAC
+        precision~\cite{djidjev2023penalty}.
+\end{enumerate}
+The usual objection is that $L_1$ penalties are \emph{nonsmooth}, clashing with a
+smooth Hamiltonian-descent subproblem. However, this obstacle is exactly what the
+non-smooth QHD result~\cite{leng2025quantumhamiltoniandescentnonsmooth} removes:
+QHD is proven to converge to the global minimum of any locally-Lipschitz
+(non-smooth) objective. Combining the exact penalty with non-smooth QHD is, to our
+knowledge, a novel pairing that neither the QHD-ALM
+line~\cite{11250109,wu2026benchmarkingresourceanalysisaugmentedlagrangian} nor the
+non-smooth paper~\cite{leng2025quantumhamiltoniandescentnonsmooth} has explored.
+
+\subsection{An aside: filter methods (needs further thought)}
+\label{sec:filter}
+Exact penalties are not the only way to avoid choosing a penalty weight. Filter
+methods~\cite{fletcher2002nonlinear,fletcher2002globalconvergence} dispense with a
+combined merit function altogether: they treat objective reduction and constraint
+violation as two competing criteria and accept a trial step if it is not
+dominated by previously encountered pairs $(f, \|c\|)$. This sidesteps the
+penalty-weight selection problem entirely, which is appealing given how sensitive
+the Ising landscape is to penalty magnitude~\cite{djidjev2023penalty}.
+
+Mapping a filter onto a QHD inner solver is, however, non-obvious and left as an
+open direction rather than a committed work item. Two questions need thought:
+(i) a filter presupposes a mechanism for generating and \emph{accepting/rejecting
+trial steps}, whereas QHD returns a distribution of samples from a global search,
+not a single incremental step --- so the acceptance logic would live in the outer
+loop and consume QHD as a subproblem oracle; and (ii) the QHD subproblem itself
+must still be an unconstrained, separable box-constrained objective, so a filter
+does not by itself resolve the structural issue of \S\ref{sec:crux} --- it changes
+\emph{how} constraint violation is driven down, not \emph{how} the constraint is
+encoded into the Hamiltonian. We flag filter methods as a promising but
+higher-risk alternative to revisit if the exact-penalty study matures early.
+
+\subsection{Other alternatives (out of core scope)}
+For completeness: ADMM / operator-splitting can decompose a mixed problem into a
+block solved by the quantum subroutine and a convex block solved classically, and
+LANCELOT-style bound-constrained Lagrangian variants are the classical relatives
+of the current approach. A dedicated literature pass did not surface verified work
+coupling either specifically to a QHD/Ising core, so we keep them out of the core
+scope and note them only as context.
+
+\section{Direction B: Binary / Integer Decision Variables}
+\label{sec:directionB}
+The Ising/annealer backend is \emph{natively binary}: a genuine $0/1$ decision
+variable costs one qubit, versus the $r$ qubits {\tt QHDOPT} spends to one-hot
+encode a continuous variable at resolution $r$. Adding true binaries is therefore
+structurally cheap. The building blocks are standard: Lucas's Ising formulations
+of NP problems~\cite{lucas2014ising} and the QUBO
+tutorial~\cite{glover2019qubo} supply penalty gadgets for integrality and for
+linear/quadratic constraints on binaries (a linear equality $Ax=b$ squares to a
+pure quadratic QUBO $x^\top Q x + \text{const}$; inequalities and integer ranges
+use a binary-expanded slack variable). A hybrid template exists at the
+mixed-integer level: mixed-binary quadratic programs admit a convex
+completely-positive/copositive reformulation solved by a cutting-plane algorithm
+whose classical part is provably polynomial time, with the NP-hard piece shifted
+to the Ising subroutine~\cite{brown2024copositive}. The open research question is
+whether native binary variables share encoding/qubits cleanly with {\tt QHDOPT}'s
+existing continuous discretization, or interfere --- exactly what a small
+prototype would answer.
+
+\section{Proposed Six-Week Plan (Direction~A focus)}
+\label{sec:plan}
+A realistic scope for a strong undergraduate, working entirely on top of the
+existing {\tt QHDOPT}/QuTiP classical simulator (no quantum hardware):
+\begin{description}
+  \item[Weeks 1--2 (ramp-up).] Reproduce the QuTiP demo; read
+    \cite{11250109,leng2025quantumhamiltoniandescentnonsmooth}; derive on paper
+    the separability boundary of \S\ref{sec:crux} for a chosen family of small
+    constraints. \emph{Deliverable:} a short note with worked examples.
+  \item[Weeks 2--3 (baseline).] Implement a small outer ALM loop that calls
+    {\tt qutip\_setup}/{\tt optimize} on box-constrained subproblems, on
+    $2$--$3$ small constrained NLPs (a 2D problem with one linear equality; the
+    sphere-constrained Example~2 of~\cite{kushnir2025qhdopt}).
+  \item[Weeks 3--5 (main study).] Implement the exact-$L_1$-penalty variant
+    (finite $\rho$) and compare against ALM and pure quadratic penalty. Measure
+    feasibility, objective quality, outer-iteration count, and sensitivity to
+    $\rho$ --- the last directly tests the finite-vs-$\infty$ claim.
+  \item[Weeks 5--6 (limits and write-up).] Push toward a genuinely multivariate
+    constraint; demonstrate the trivariate blow-up empirically; (stretch)
+    demonstrate the quadratization fallback~\cite{mandal2020quadratization} on one
+    small case. Write up.
+\end{description}
+
+\medskip\noindent
+\textbf{Minimal viable deliverable.} An empirical comparison of quadratic-penalty
+vs.\ augmented-Lagrangian vs.\ exact-$L_1$-penalty constraint handling for QHD on
+small constrained NLPs, with a precise characterization of when each preserves the
+structure \eqref{eq:qhdopt-class}. This is a complete, honest result even if the
+exact penalty turns out to lose --- a negative result here is still informative.
+
+\bibliographystyle{siam}       % Applies SIAM formatting (Authors in Small Caps)
+\bibliography{project}         % Loads your references.bib file (do not type .bib)
+
+\end{document}
